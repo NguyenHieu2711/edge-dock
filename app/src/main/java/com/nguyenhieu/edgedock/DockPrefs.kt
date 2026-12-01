@@ -21,6 +21,7 @@ object DockPrefs {
     private const val KEY_APPS_JSON = "dock_apps_json"
     private const val KEY_NO_LIFT_LAUNCH = "no_lift_launch"
     private const val KEY_DIAGONAL_GESTURES = "diagonal_gestures"
+    private const val KEY_CORNER_SHORTCUTS = "corner_shortcuts_enabled"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "auto_hide_landscape"
     private const val KEY_AVOID_KEYBOARD = "avoid_keyboard"
     private const val KEY_EXCLUDED_PKGS_JSON = "excluded_pkgs_json"
@@ -58,6 +59,10 @@ object DockPrefs {
     fun isDiagonalGesturesEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DIAGONAL_GESTURES, true)
     fun setDiagonalGesturesEnabled(ctx: Context, enabled: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_DIAGONAL_GESTURES, enabled).apply()
+
+    fun isCornerShortcutsEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_CORNER_SHORTCUTS, true)
+    fun setCornerShortcutsEnabled(ctx: Context, enabled: Boolean) =
+        prefs(ctx).edit().putBoolean(KEY_CORNER_SHORTCUTS, enabled).apply()
 
     fun isAutoHideLandscape(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
     fun setAutoHideLandscape(ctx: Context, enabled: Boolean) =

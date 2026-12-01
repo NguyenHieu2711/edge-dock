@@ -344,6 +344,11 @@ class MainActivity : AppCompatActivity() {
             DockPrefs.setDiagonalGesturesEnabled(this, on)
         }
         addDivider(cfgCard)
+        addToggleRow(cfgCard, "Kéo 2 góc trên (Trái: Chụp MH · Phải: Ghi âm)", DockPrefs.isCornerShortcutsEnabled(this)) { on ->
+            DockPrefs.setCornerShortcutsEnabled(this, on)
+            EdgeOverlayService.refresh(this)
+        }
+        addDivider(cfgCard)
         addToggleRow(cfgCard, "Tự ẩn khi xoay ngang", DockPrefs.isAutoHideLandscape(this)) { on ->
             DockPrefs.setAutoHideLandscape(this, on)
             EdgeOverlayService.refresh(this)
