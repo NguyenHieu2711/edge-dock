@@ -21,16 +21,6 @@ object DockPrefs {
     private const val KEY_APPS_JSON = "dock_apps_json"
     private const val KEY_NO_LIFT_LAUNCH = "no_lift_launch"
     private const val KEY_DIAGONAL_GESTURES = "diagonal_gestures"
-    private const val KEY_CORNER_SHORTCUTS = "corner_shortcuts_enabled"
-    private const val KEY_TOP_LEFT_ENABLED = "top_left_enabled"
-    private const val KEY_TOP_LEFT_Y_PCT = "top_left_y_pct"
-    private const val KEY_TOP_LEFT_HEIGHT_DP = "top_left_height_dp"
-    private const val KEY_TOP_LEFT_WIDTH_DP = "top_left_width_dp"
-    private const val KEY_TOP_RIGHT_ENABLED = "top_right_enabled"
-    private const val KEY_TOP_RIGHT_Y_PCT = "top_right_y_pct"
-    private const val KEY_TOP_RIGHT_HEIGHT_DP = "top_right_height_dp"
-    private const val KEY_TOP_RIGHT_WIDTH_DP = "top_right_width_dp"
-    private const val KEY_TOP_HANDLES_ALPHA_PCT = "top_handles_alpha_pct"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "auto_hide_landscape"
     private const val KEY_AVOID_KEYBOARD = "avoid_keyboard"
     private const val KEY_EXCLUDED_PKGS_JSON = "excluded_pkgs_json"
@@ -68,48 +58,6 @@ object DockPrefs {
     fun isDiagonalGesturesEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DIAGONAL_GESTURES, true)
     fun setDiagonalGesturesEnabled(ctx: Context, enabled: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_DIAGONAL_GESTURES, enabled).apply()
-
-    fun isCornerShortcutsEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_CORNER_SHORTCUTS, true)
-    fun setCornerShortcutsEnabled(ctx: Context, enabled: Boolean) =
-        prefs(ctx).edit().putBoolean(KEY_CORNER_SHORTCUTS, enabled).apply()
-
-    fun isTopLeftEnabled(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_TOP_LEFT_ENABLED, isCornerShortcutsEnabled(ctx))
-    fun setTopLeftEnabled(ctx: Context, enabled: Boolean) =
-        prefs(ctx).edit().putBoolean(KEY_TOP_LEFT_ENABLED, enabled).apply()
-
-    fun getTopLeftYPct(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_LEFT_Y_PCT, 14).coerceIn(4, 72)
-    fun setTopLeftYPct(ctx: Context, pct: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_LEFT_Y_PCT, pct.coerceIn(4, 72)).apply()
-
-    fun getTopLeftHeightDp(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_LEFT_HEIGHT_DP, 104).coerceIn(44, 220)
-    fun setTopLeftHeightDp(ctx: Context, dpVal: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_LEFT_HEIGHT_DP, dpVal.coerceIn(44, 220)).apply()
-
-    fun getTopLeftWidthDp(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_LEFT_WIDTH_DP, 22).coerceIn(14, 42)
-    fun setTopLeftWidthDp(ctx: Context, dpVal: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_LEFT_WIDTH_DP, dpVal.coerceIn(14, 42)).apply()
-
-    fun isTopRightEnabled(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_TOP_RIGHT_ENABLED, isCornerShortcutsEnabled(ctx))
-    fun setTopRightEnabled(ctx: Context, enabled: Boolean) =
-        prefs(ctx).edit().putBoolean(KEY_TOP_RIGHT_ENABLED, enabled).apply()
-
-    fun getTopRightYPct(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_RIGHT_Y_PCT, 14).coerceIn(4, 72)
-    fun setTopRightYPct(ctx: Context, pct: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_RIGHT_Y_PCT, pct.coerceIn(4, 72)).apply()
-
-    fun getTopRightHeightDp(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_RIGHT_HEIGHT_DP, 104).coerceIn(44, 220)
-    fun setTopRightHeightDp(ctx: Context, dpVal: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_RIGHT_HEIGHT_DP, dpVal.coerceIn(44, 220)).apply()
-
-    fun getTopRightWidthDp(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_RIGHT_WIDTH_DP, 22).coerceIn(14, 42)
-    fun setTopRightWidthDp(ctx: Context, dpVal: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_RIGHT_WIDTH_DP, dpVal.coerceIn(14, 42)).apply()
-
-    fun getTopHandlesAlphaPct(ctx: Context): Int = prefs(ctx).getInt(KEY_TOP_HANDLES_ALPHA_PCT, 32).coerceIn(0, 85)
-    fun setTopHandlesAlphaPct(ctx: Context, pct: Int) =
-        prefs(ctx).edit().putInt(KEY_TOP_HANDLES_ALPHA_PCT, pct.coerceIn(0, 85)).apply()
 
     fun isAutoHideLandscape(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
     fun setAutoHideLandscape(ctx: Context, enabled: Boolean) =
