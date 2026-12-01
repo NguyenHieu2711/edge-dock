@@ -83,6 +83,11 @@ class EdgeOverlayService : Service() {
             context.stopService(Intent(context, EdgeOverlayService::class.java))
         }
 
+        fun previewTopHandles(context: Context) {
+            val inst = activeInstance ?: return
+            inst.mainHandler.post { inst.triggerCornerZonePreview() }
+        }
+
         fun onContextStateChanged(foregroundPkg: String?, imeTopPx: Int) {
             val inst = activeInstance ?: return
             inst.mainHandler.post {
@@ -109,7 +114,16 @@ class EdgeOverlayService : Service() {
     private var handleCloseIcon: ImageView? = null
 
     private var topLeftCornerRoot: FrameLayout? = null
+    private var topLeftCornerVisual: View? = null
+    private var topLeftCornerParams: WindowManager.LayoutParams? = null
     private var topRightCornerRoot: FrameLayout? = null
+    private var topRightCornerVisual: View? = null
+    private var topRightCornerParams: WindowManager.LayoutParams? = null
+    private var cornerPreviewActive: Boolean = false
+    private val endCornerPreviewRunnable = Runnable {
+        cornerPreviewActive = false
+        updateCornerOverlaysLayoutAndStyle()
+    }
 
     private var gestureHintRoot: FrameLayout? = null
     private var gestureHintPill: TextView? = null
@@ -222,7 +236,7 @@ class EdgeOverlayService : Service() {
         if (topLeftCornerRoot == null || topRightCornerRoot == null) {
             attachCornerOverlays()
         } else {
-            updateCornerOverlaysVisibility()
+            updateCornerOverlaysLayoutAndStyle()
         }
         return START_STICKY
     }
@@ -231,6 +245,7 @@ class EdgeOverlayService : Service() {
         isRunning = false
         if (activeInstance === this) activeInstance = null
         mainHandler.removeCallbacks(sessionWatchdog)
+        mainHandler.removeCallbacks(endCornerPreviewRunnable)
         DockSessionTracker.removeListener(sessionListener)
         hideGestureHint()
         closeDockPanel()
@@ -378,13 +393,13 @@ class EdgeOverlayService : Service() {
             }
             if (dockOpen) closeDockPanel()
             hideGestureHint()
-            updateCornerOverlaysVisibility()
+            updateCornerOverlaysLayoutAndStyle()
             return
         }
         if (r.visibility != View.VISIBLE) {
             r.visibility = View.VISIBLE
         }
-        updateCornerOverlaysVisibility()
+        updateCornerOverlaysLayoutAndStyle()
 
         val heightPx = if (activeSession) dp(72f) else dp(DockPrefs.getHandleHeightDp(this).toFloat())
         val widthPx = if (activeSession) dp(42f) else dp(26f)
@@ -457,13 +472,20 @@ class EdgeOverlayService : Service() {
     }
 
     // =========================================================================
-    // WINDOW 1B: TOP-CORNER PULL GESTURES (LEFT: SCREENSHOT · RIGHT: VOICE REC)
+    // WINDOW 1B: OHO+ STYLE TOP-EDGE HANDLES (LEFT: SCREENSHOT · RIGHT: VOICE REC)
     // =========================================================================
+    private fun triggerCornerZonePreview() {
+        cornerPreviewActive = true
+        mainHandler.removeCallbacks(endCornerPreviewRunnable)
+        updateCornerOverlaysLayoutAndStyle()
+        mainHandler.postDelayed(endCornerPreviewRunnable, 1800L)
+    }
+
     private fun attachCornerOverlays() {
         detachCornerOverlays()
-        topLeftCornerRoot = createCornerOverlay(isTopRight = false)
-        topRightCornerRoot = createCornerOverlay(isTopRight = true)
-        updateCornerOverlaysVisibility()
+        createTopEdgeHandle(isRight = false)
+        createTopEdgeHandle(isRight = true)
+        updateCornerOverlaysLayoutAndStyle()
     }
 
     private fun detachCornerOverlays() {
@@ -480,34 +502,117 @@ class EdgeOverlayService : Service() {
             }
         }
         topLeftCornerRoot = null
+        topLeftCornerVisual = null
+        topLeftCornerParams = null
         topRightCornerRoot = null
+        topRightCornerVisual = null
+        topRightCornerParams = null
     }
 
-    private fun updateCornerOverlaysVisibility() {
-        val enabled = DockPrefs.isCornerShortcutsEnabled(this)
+    private fun updateCornerOverlaysLayoutAndStyle() {
         val hideForLandscape = DockPrefs.isAutoHideLandscape(this) && isLandscapeNow
         val fgPkg = currentForegroundPkg
         val hideForExcluded = !fgPkg.isNullOrBlank() && DockPrefs.isPackageExcluded(this, fgPkg)
-        val vis = if (enabled && !hideForLandscape && !hideForExcluded) View.VISIBLE else View.GONE
-        topLeftCornerRoot?.let { if (it.visibility != vis) it.visibility = vis }
-        topRightCornerRoot?.let { if (it.visibility != vis) it.visibility = vis }
+        val blockedByCtx = hideForLandscape || hideForExcluded
+
+        applySingleTopEdgeHandle(
+            isRight = false,
+            root = topLeftCornerRoot,
+            visual = topLeftCornerVisual,
+            params = topLeftCornerParams,
+            enabled = !blockedByCtx && DockPrefs.isTopLeftEnabled(this),
+            yPct = DockPrefs.getTopLeftYPct(this),
+            heightDp = DockPrefs.getTopLeftHeightDp(this),
+            widthDp = DockPrefs.getTopLeftWidthDp(this)
+        )
+        applySingleTopEdgeHandle(
+            isRight = true,
+            root = topRightCornerRoot,
+            visual = topRightCornerVisual,
+            params = topRightCornerParams,
+            enabled = !blockedByCtx && DockPrefs.isTopRightEnabled(this),
+            yPct = DockPrefs.getTopRightYPct(this),
+            heightDp = DockPrefs.getTopRightHeightDp(this),
+            widthDp = DockPrefs.getTopRightWidthDp(this)
+        )
     }
 
-    private fun createCornerOverlay(isTopRight: Boolean): FrameLayout? {
-        val root = FrameLayout(this)
-        val hintDash = View(this).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#66CBD5E1"))
-                cornerRadius = dp(3f).toFloat()
+    private fun applySingleTopEdgeHandle(
+        isRight: Boolean,
+        root: FrameLayout?,
+        visual: View?,
+        params: WindowManager.LayoutParams?,
+        enabled: Boolean,
+        yPct: Int,
+        heightDp: Int,
+        widthDp: Int
+    ) {
+        if (root == null || visual == null || params == null) return
+        if (!enabled) {
+            if (root.visibility != View.GONE) root.visibility = View.GONE
+            return
+        }
+        if (root.visibility != View.VISIBLE) root.visibility = View.VISIBLE
+
+        val hPx = dp(heightDp.toFloat())
+        val wPx = dp(widthDp.toFloat())
+        val usableH = (screenHeightPx() - hPx).coerceAtLeast(1)
+        val yPx = ((usableH * (yPct / 100f)).toInt()).coerceAtLeast(dp(28f))
+
+        params.width = wPx
+        params.height = hPx
+        params.gravity = (if (isRight) Gravity.END else Gravity.START) or Gravity.TOP
+        params.x = 0
+        params.y = yPx
+
+        val baseAlpha = DockPrefs.getTopHandlesAlphaPct(this) / 100f
+        if (cornerPreviewActive) {
+            // Live OHO+-style full touch-zone highlight while adjusting sliders in Settings!
+            val accentFill = if (isRight) "#55EF4444" else "#5538BDF8"
+            val accentStroke = if (isRight) "#EF4444" else "#38BDF8"
+            val rPx = dp(8f).toFloat()
+            val radii = if (isRight) {
+                floatArrayOf(rPx, rPx, 0f, 0f, 0f, 0f, rPx, rPx)
+            } else {
+                floatArrayOf(0f, 0f, rPx, rPx, rPx, rPx, 0f, 0f)
             }
-            alpha = 0.36f
+            visual.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            visual.background = GradientDrawable().apply {
+                setColor(Color.parseColor(accentFill))
+                setStroke(dp(1.2f).coerceAtLeast(1), Color.parseColor(accentStroke))
+                cornerRadii = radii
+            }
+            visual.alpha = 1f
+        } else {
+            val lp = FrameLayout.LayoutParams(dp(4.2f), FrameLayout.LayoutParams.MATCH_PARENT).apply {
+                gravity = (if (isRight) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
+                marginEnd = if (isRight) dp(1.5f) else 0
+                marginStart = if (isRight) 0 else dp(1.5f)
+            }
+            visual.layoutParams = lp
+            visual.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (isRight) "#E6F87171" else "#E67DD3FC"))
+                setStroke(dp(0.5f).coerceAtLeast(1), Color.parseColor("#33000000"))
+                cornerRadius = dp(6f).toFloat()
+            }
+            visual.alpha = baseAlpha
         }
-        val dashLp = FrameLayout.LayoutParams(dp(18f), dp(2.5f)).apply {
-            gravity = Gravity.TOP or (if (isTopRight) Gravity.END else Gravity.START)
-            topMargin = dp(2f)
-            if (isTopRight) marginEnd = dp(10f) else marginStart = dp(10f)
+
+        if (root.isAttachedToWindow) {
+            try {
+                wm.updateViewLayout(root, params)
+            } catch (_: Throwable) {
+            }
         }
-        root.addView(hintDash, dashLp)
+    }
+
+    private fun createTopEdgeHandle(isRight: Boolean) {
+        val root = FrameLayout(this)
+        val visual = View(this)
+        root.addView(visual)
 
         var downX = 0f
         var downY = 0f
@@ -526,29 +631,37 @@ class EdgeOverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = ev.rawX - downX
                     val dy = ev.rawY - downY
-                    val inwardDx = if (isTopRight) -dx else dx
-                    val dist = hypot(inwardDx.coerceAtLeast(0f).toDouble(), dy.coerceAtLeast(0f).toDouble())
+                    val inwardDx = if (isRight) -dx else dx
+                    val dist = hypot(inwardDx.coerceAtLeast(0f).toDouble(), dy.toDouble())
 
-                    if (!dragging && dist >= dp(14f)) {
+                    if (!dragging && inwardDx >= dp(14f)) {
                         dragging = true
                         vibrateLight(6L)
                     }
                     if (dragging) {
-                        val nextArmed = dist >= dp(32f)
+                        if (inwardDx < dp(10f)) {
+                            dragging = false
+                            armed = false
+                            hideGestureHint()
+                            return@setOnTouchListener true
+                        }
+                        val nextArmed = inwardDx >= dp(28f) || dist >= dp(36f)
                         if (nextArmed && !armed) vibrateLight(8L)
                         armed = nextArmed
-                        val lbl = if (!isTopRight) {
+                        val lbl = if (!isRight) {
                             "Chụp màn hình"
                         } else if (QuickVoiceRecorderService.isRecording) {
                             "■ Dừng ghi âm"
                         } else {
                             "● Ghi âm"
                         }
-                        showCornerGestureHint(
+                        val anchorY = (ev.rawY.toInt() - dp(22f)).coerceIn(dp(44f), (screenHeightPx() - dp(80f)).coerceAtLeast(dp(48f)))
+                        showGestureHintCustom(
                             label = lbl,
                             armed = armed,
-                            fromRight = isTopRight,
-                            accentHex = if (isTopRight) "#EF4444" else "#38BDF8"
+                            rightSide = isRight,
+                            anchorY = anchorY,
+                            accentHex = if (isRight) "#EF4444" else "#38BDF8"
                         )
                     }
                     true
@@ -566,7 +679,7 @@ class EdgeOverlayService : Service() {
                     hideGestureHint()
                     if (shouldFire) {
                         vibrateLight(12L)
-                        if (!isTopRight) {
+                        if (!isRight) {
                             triggerCornerScreenshot()
                         } else {
                             triggerCornerVoiceRecord()
@@ -579,35 +692,42 @@ class EdgeOverlayService : Service() {
         }
 
         val params = WindowManager.LayoutParams(
-            dp(54f),
-            dp(42f),
+            dp(22f),
+            dp(104f),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or (if (isTopRight) Gravity.END else Gravity.START)
+            gravity = (if (isRight) Gravity.END else Gravity.START) or Gravity.TOP
             x = 0
-            y = 0
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                fitInsetsTypes = 0
-            }
+            y = dp(110f)
         }
 
-        return try {
+        if (isRight) {
+            topRightCornerRoot = root
+            topRightCornerVisual = visual
+            topRightCornerParams = params
+        } else {
+            topLeftCornerRoot = root
+            topLeftCornerVisual = visual
+            topLeftCornerParams = params
+        }
+
+        try {
             wm.addView(root, params)
-            root
         } catch (_: Throwable) {
-            null
+            if (isRight) {
+                topRightCornerRoot = null
+                topRightCornerVisual = null
+                topRightCornerParams = null
+            } else {
+                topLeftCornerRoot = null
+                topLeftCornerVisual = null
+                topLeftCornerParams = null
+            }
         }
-    }
-
-    private fun showCornerGestureHint(label: String, armed: Boolean, fromRight: Boolean, accentHex: String) {
-        showGestureHintCustom(label = label, armed = armed, rightSide = fromRight, anchorY = dp(52f), accentHex = accentHex)
     }
 
     private fun triggerCornerScreenshot() {
@@ -618,7 +738,6 @@ class EdgeOverlayService : Service() {
         }
         hideGestureHint()
         if (dockOpen) closeDockPanel()
-        // Temporarily hide all Edge Dock overlays so the captured screenshot is 100% clean
         handleRoot?.visibility = View.INVISIBLE
         topLeftCornerRoot?.visibility = View.INVISIBLE
         topRightCornerRoot?.visibility = View.INVISIBLE
@@ -630,7 +749,7 @@ class EdgeOverlayService : Service() {
             }
             mainHandler.postDelayed({
                 applyHandleLayoutAndStyle()
-                updateCornerOverlaysVisibility()
+                updateCornerOverlaysLayoutAndStyle()
             }, 460L)
         }, 130L)
     }

@@ -214,7 +214,70 @@ class MainActivity : AppCompatActivity() {
         header.addView(masterSwitch)
         rootList.addView(header)
 
-        // 2. Permissions & Shizuku Card
+        // 1B. Clean 2-Tab Switcher (Separates "Thanh Dock" vs "2 Cạnh trên" like OHO+)
+        val tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = cardBg("#1A1E28", "#283042", 12f)
+            setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
+        }
+        val tabDockBtn = TextView(this).apply {
+            text = "Thanh Dock"
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8f), 0, dp(8f))
+        }
+        val tabTopEdgeBtn = TextView(this).apply {
+            text = "2 Cạnh trên"
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8f), 0, dp(8f))
+        }
+        tabBar.addView(tabDockBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        tabBar.addView(tabTopEdgeBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        rootList.addView(
+            tabBar,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10f)
+            }
+        )
+
+        val dockSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val topEdgeSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+        fun selectMainTab(showTopEdge: Boolean) {
+            val activeBg = GradientDrawable().apply {
+                setColor(Color.parseColor("#2A3244"))
+                cornerRadius = dp(9f).toFloat()
+            }
+            if (!showTopEdge) {
+                tabDockBtn.background = activeBg
+                tabDockBtn.setTextColor(Color.parseColor("#F8FAFC"))
+                tabDockBtn.typeface = Typeface.DEFAULT_BOLD
+                tabTopEdgeBtn.background = null
+                tabTopEdgeBtn.setTextColor(Color.parseColor("#7D889E"))
+                tabTopEdgeBtn.typeface = Typeface.DEFAULT
+                dockSection.visibility = View.VISIBLE
+                topEdgeSection.visibility = View.GONE
+            } else {
+                tabTopEdgeBtn.background = activeBg
+                tabTopEdgeBtn.setTextColor(Color.parseColor("#F8FAFC"))
+                tabTopEdgeBtn.typeface = Typeface.DEFAULT_BOLD
+                tabDockBtn.background = null
+                tabDockBtn.setTextColor(Color.parseColor("#7D889E"))
+                tabDockBtn.typeface = Typeface.DEFAULT
+                dockSection.visibility = View.GONE
+                topEdgeSection.visibility = View.VISIBLE
+                EdgeOverlayService.previewTopHandles(this)
+            }
+        }
+        tabDockBtn.setOnClickListener { selectMainTab(false) }
+        tabTopEdgeBtn.setOnClickListener { selectMainTab(true) }
+
+        // ================= TAB 1: THANH DOCK =================
+        // 2. Permissions Card
         val permCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg()
@@ -227,7 +290,7 @@ class MainActivity : AppCompatActivity() {
         statusAccessBadge = addStatusRow(permCard, "Quay về app cũ (Accessibility)", false) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        rootList.addView(permCard, cardLp())
+        dockSection.addView(permCard, cardLp())
 
         // 3. Pinned Apps Card
         val appsHeader = LinearLayout(this).apply {
@@ -269,14 +332,14 @@ class MainActivity : AppCompatActivity() {
             }
         )
         appsHeader.addView(addBtn)
-        rootList.addView(appsHeader)
+        dockSection.addView(appsHeader)
 
         appsContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg()
             setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
         }
-        rootList.addView(appsContainer, cardLp(topDp = 0f))
+        dockSection.addView(appsContainer, cardLp(topDp = 0f))
 
         // 4. Behavior & Handle Geometry Card
         val cfgTitle = TextView(this).apply {
@@ -286,7 +349,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(4f), dp(16f), dp(4f), dp(8f))
         }
-        rootList.addView(cfgTitle)
+        dockSection.addView(cfgTitle)
 
         val cfgCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -344,11 +407,6 @@ class MainActivity : AppCompatActivity() {
             DockPrefs.setDiagonalGesturesEnabled(this, on)
         }
         addDivider(cfgCard)
-        addToggleRow(cfgCard, "Kéo 2 góc trên (Trái: Chụp MH · Phải: Ghi âm)", DockPrefs.isCornerShortcutsEnabled(this)) { on ->
-            DockPrefs.setCornerShortcutsEnabled(this, on)
-            EdgeOverlayService.refresh(this)
-        }
-        addDivider(cfgCard)
         addToggleRow(cfgCard, "Tự ẩn khi xoay ngang", DockPrefs.isAutoHideLandscape(this)) { on ->
             DockPrefs.setAutoHideLandscape(this, on)
             EdgeOverlayService.refresh(this)
@@ -363,7 +421,89 @@ class MainActivity : AppCompatActivity() {
             openExcludedAppsPickerDialog()
         }
 
-        rootList.addView(cfgCard, cardLp(topDp = 0f))
+        dockSection.addView(cfgCard, cardLp(topDp = 0f))
+        rootList.addView(dockSection)
+
+        // ================= TAB 2: 2 CẠNH TRÊN (OHO+ STYLE) =================
+        val leftHeader = TextView(this).apply {
+            text = "Cạnh trên bên trái · Chụp màn hình"
+            setTextColor(Color.parseColor("#7DD3FC"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(4f), dp(6f), dp(4f), dp(8f))
+        }
+        topEdgeSection.addView(leftHeader)
+
+        val leftCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg()
+            setPadding(dp(14f), dp(8f), dp(14f), dp(12f))
+        }
+        addToggleRow(leftCard, "Bật thanh trái (kéo vào để chụp MH)", DockPrefs.isTopLeftEnabled(this)) { on ->
+            DockPrefs.setTopLeftEnabled(this, on)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        addDivider(leftCard)
+        addSliderRow(leftCard, "Vị trí trên / dưới", DockPrefs.getTopLeftYPct(this), 4, 72) { value ->
+            DockPrefs.setTopLeftYPct(this, value)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        addSliderRow(leftCard, "Chiều dài vùng kéo", DockPrefs.getTopLeftHeightDp(this), 44, 220) { value ->
+            DockPrefs.setTopLeftHeightDp(this, value)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        addSliderRow(leftCard, "Độ rộng vùng chạm", DockPrefs.getTopLeftWidthDp(this), 14, 42) { value ->
+            DockPrefs.setTopLeftWidthDp(this, value)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        topEdgeSection.addView(leftCard, cardLp(topDp = 0f))
+
+        val rightHeader = TextView(this).apply {
+            text = "Cạnh trên bên phải · Ghi âm nhanh"
+            setTextColor(Color.parseColor("#FCA5A5"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(4f), dp(16f), dp(4f), dp(8f))
+        }
+        topEdgeSection.addView(rightHeader)
+
+        val rightCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg()
+            setPadding(dp(14f), dp(8f), dp(14f), dp(12f))
+        }
+        addToggleRow(rightCard, "Bật thanh phải (kéo vào để ghi âm)", DockPrefs.isTopRightEnabled(this)) { on ->
+            DockPrefs.setTopRightEnabled(this, on)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        addDivider(rightCard)
+        addSliderRow(rightCard, "Vị trí trên / dưới", DockPrefs.getTopRightYPct(this), 4, 72) { value ->
+            DockPrefs.setTopRightYPct(this, value)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        addSliderRow(rightCard, "Chiều dài vùng kéo", DockPrefs.getTopRightHeightDp(this), 44, 220) { value ->
+            DockPrefs.setTopRightHeightDp(this, value)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        addSliderRow(rightCard, "Độ rộng vùng chạm", DockPrefs.getTopRightWidthDp(this), 14, 42) { value ->
+            DockPrefs.setTopRightWidthDp(this, value)
+            EdgeOverlayService.previewTopHandles(this)
+        }
+        topEdgeSection.addView(rightCard, cardLp(topDp = 0f))
+
+        val commonCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg()
+            setPadding(dp(14f), dp(8f), dp(14f), dp(12f))
+        }
+        addSliderRow(commonCard, "Độ rõ 2 thanh trên (0% = ẩn)", DockPrefs.getTopHandlesAlphaPct(this), 0, 85) { value ->
+            DockPrefs.setTopHandlesAlphaPct(this, value)
+            EdgeOverlayService.refresh(this)
+        }
+        topEdgeSection.addView(commonCard, cardLp(topDp = 12f))
+
+        rootList.addView(topEdgeSection)
+        selectMainTab(false)
 
         scroll.addView(rootList)
         setContentView(scroll)
